@@ -90,6 +90,7 @@
   let heat = 0;
   let overheated = false;
   let shieldActive = false;
+  let isAlive = true;
   let lastShotAt = 0;
   let score = 0;
   let wave = 1;
@@ -109,10 +110,39 @@
   const hudStats = document.getElementById('hudStats');
   const killFeed = document.getElementById('killFeed');
   const flashOverlay = document.getElementById('flashOverlay');
+  const damageVignette = document.getElementById('damageVignette');
+  const deathOverlay = document.getElementById('deathOverlay');
+  const deathTitle = document.getElementById('deathTitle');
+  const deathSub = document.getElementById('deathSub');
+  const btnRespawn = document.getElementById('btnRespawn');
   const radarCanvas = document.getElementById('radar');
   const radarCtx = radarCanvas.getContext('2d');
   const manualUrlInput = document.getElementById('manualUrlInput');
   const lanRoomsList = document.getElementById('lanRoomsList');
+
+  let dmgTimer = null;
+  function triggerDamageVignette() {
+    damageVignette.classList.add('active');
+    if (dmgTimer) clearTimeout(dmgTimer);
+    dmgTimer = setTimeout(() => {
+      damageVignette.classList.remove('active');
+    }, 380);
+  }
+
+  btnRespawn.addEventListener('click', () => {
+    deathOverlay.classList.remove('active');
+    hp = 100;
+    heat = 0;
+    overheated = false;
+    isAlive = true;
+    score = 0;
+    wave = 1;
+    drones.forEach((d) => scene.remove(d));
+    drones.length = 0;
+    spawnDroneWave(1);
+    updateBars();
+    updateStats();
+  });
 
   if (location.protocol.startsWith('http')) {
     manualUrlInput.value = location.origin;
@@ -236,7 +266,19 @@
       } else if (msg.ev === 'room:update') {
         currentRoom = msg.room;
         if (!msg.room.started) renderRoom(msg.room);
-        if (gameActive && isMultiplayer) syncMultiplayerMeshes();
+        if (gameActive && isMultiplayer) {
+          syncMultiplayerMeshes();
+          const me = msg.room.players.find((p) => p.id === myId);
+          if (me) {
+            hp = me.hp;
+            isAlive = me.alive;
+            updateBars();
+            updateStats();
+            if (me.alive) {
+              deathOverlay.classList.remove('active');
+            }
+          }
+        }
       } else if (msg.ev === 'match:started') {
         currentRoom = msg.room;
         isMultiplayer = true;
@@ -245,12 +287,32 @@
         if (msg.targetId === myId) {
           hp = msg.hp;
           updateBars();
+          triggerDamageVignette();
           playSound('hit');
+          addFeed('⚠️ تتعرض لإطلاق نار!');
+          if (hp <= 0) {
+            isAlive = false;
+            deathTitle.textContent = '💀 تم قتلك!';
+            deathSub.textContent = 'إعادة الظهور خلال 3 ثوانٍ...';
+            btnRespawn.style.display = 'none';
+            deathOverlay.classList.add('active');
+            playSound('boom');
+          }
+        } else {
+          const hitMesh = remoteMeshes.get(msg.targetId);
+          if (hitMesh && hitMesh.material) {
+            const oldHex = hitMesh.material.emissive.getHex();
+            hitMesh.material.emissive.setHex(0xff0000);
+            setTimeout(() => {
+              if (hitMesh && hitMesh.material) hitMesh.material.emissive.setHex(oldHex);
+            }, 180);
+          }
         }
       } else if (msg.ev === 'match:kill') {
-        addFeed(`${msg.killerName} ⚡ ${msg.victimName}`);
+        addFeed(`${msg.killerName} 💀 ${msg.victimName}`);
         if (msg.killerId === myId) {
           score += 100;
+          updateStats();
           playSound('boom');
         }
       } else if (msg.ev === 'effect:flash') {
@@ -483,7 +545,7 @@
 
   const raycaster = new THREE.Raycaster();
   function fireWeapon() {
-    if (!gameActive || overheated) return;
+    if (!gameActive || !isAlive || overheated) return;
     const cfg = WEAPONS[selectedWeapon];
     const now = performance.now();
     if (now - lastShotAt < cfg.cooldownMs) return;
@@ -518,6 +580,11 @@
         crosshair.classList.add('hit');
         setTimeout(() => crosshair.classList.remove('hit'), 120);
         playSound('hit');
+        const oldEmissive = drone.material.emissive.getHex();
+        drone.material.emissive.setHex(0xff0000);
+        setTimeout(() => {
+          if (drone && drone.material) drone.material.emissive.setHex(oldEmissive);
+        }, 140);
         if (drone.userData.hp <= 0) {
           playSound('boom');
           scene.remove(drone);
@@ -569,7 +636,8 @@
     hud.classList.add('active');
     coreMat.color.setHex(selectedColor);
 
-    hp = 100; heat = 0; overheated = false; score = 0; wave = 1; gyroBaseAlpha = null;
+    hp = 100; heat = 0; overheated = false; isAlive = true; score = 0; wave = 1; gyroBaseAlpha = null;
+    deathOverlay.classList.remove('active');
     gameActive = true;
     updateBars();
     if (isMultiplayer) {
@@ -608,6 +676,7 @@
   }
 
   let lastAimEmit = 0;
+  let lastDroneAttack = 0;
   function animate(t) {
     requestAnimationFrame(animate);
     if (gameActive) {
@@ -625,7 +694,7 @@
         lastAimEmit = t;
         sendWs({ ev: 'player:aim', yaw: aimYaw, pitch: aimPitch });
       }
-      if (!isMultiplayer) {
+      if (!isMultiplayer && isAlive) {
         drones.forEach((d) => {
           d.userData.angle += 0.008 * d.userData.speed;
           d.position.x = Math.cos(d.userData.angle) * d.userData.dist;
@@ -633,6 +702,25 @@
           d.rotation.y += 0.03;
           d.rotation.x += 0.02;
         });
+
+        if (drones.length > 0 && t - lastDroneAttack > 2200) {
+          lastDroneAttack = t;
+          const attacker = drones[Math.floor(Math.random() * drones.length)];
+          const baseDmg = attacker.userData.isBoss ? 24 : 12;
+          const dmg = shieldActive ? Math.floor(baseDmg * 0.35) : baseDmg;
+          hp = Math.max(0, hp - dmg);
+          updateBars();
+          triggerDamageVignette();
+          playSound('hit');
+          if (hp === 0) {
+            isAlive = false;
+            deathTitle.textContent = '💀 تم قتلك!';
+            deathSub.textContent = `وصلت الموجة ${wave} — نقاطك: ${score}`;
+            btnRespawn.style.display = 'inline-block';
+            deathOverlay.classList.add('active');
+            playSound('boom');
+          }
+        }
       }
       for (let i = beams.length - 1; i >= 0; i--) {
         beams[i].userData.life -= 1;

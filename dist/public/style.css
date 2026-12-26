@@ -543,3 +543,48 @@ input[type="text"] {
   pointer-events: none;
   transition: opacity 0.25s ease;
 }
+
+#damageVignette {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: inset 0 0 85px 30px rgba(255, 0, 45, 0.95);
+  border: 5px solid rgba(255, 20, 60, 0.9);
+  transition: opacity 0.14s ease;
+}
+
+#damageVignette.active {
+  opacity: 1;
+}
+
+#deathOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(25, 0, 8, 0.86);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px;
+}
+
+#deathOverlay.active {
+  display: flex;
+}
+
+#deathOverlay h2 {
+  margin: 0 0 8px;
+  font-size: 2rem;
+  color: #ff2a55;
+  text-shadow: 0 0 18px rgba(255, 0, 50, 0.9);
+}
+
+#deathOverlay p {
+  margin: 0 0 16px;
+  color: #ffd5dc;
+  font-size: 1rem;
+}
