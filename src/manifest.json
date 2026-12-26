@@ -1,11 +1,11 @@
 {
-  "name": "Light Wars AR - مطور فهد علاوي",
+  "name": "Light Wars AR - المطور فهد علاوي",
   "short_name": "Light Wars AR",
-  "description": "لعبة قتال ليزر بالواقع المعزز عمودية على جميع الأجهزة",
+  "description": "لعبة قتال ليزر بالواقع المعزز أفقية على جميع الأجهزة",
   "start_url": "/",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#030612",
+  "orientation": "landscape",
+  "background_color": "#000000",
   "theme_color": "#00f0ff",
   "icons": [
     {

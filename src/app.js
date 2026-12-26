@@ -1,6 +1,13 @@
 (() => {
   'use strict';
 
+  // 5-second black splash screen
+  const splash = document.getElementById('splashScreen');
+  setTimeout(() => {
+    splash.classList.add('hide');
+    setTimeout(() => { splash.style.display = 'none'; }, 500);
+  }, 5000);
+
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
@@ -60,21 +67,23 @@
     } catch {}
   }
 
-  // State
+  // State & 4 Weapons
   let ws = null;
   let myId = null;
   let selectedWeapon = 'pulse';
   let selectedColor = 0x00f0ff;
-  let selectedMode = 'solo';
+  let selectedLanMode = 'ffa';
   let currentRoom = null;
   let gameActive = false;
   let isMultiplayer = false;
   let hostedUrl = null;
+  let lanScanTimer = null;
 
   const WEAPONS = {
-    pulse: { damage: 20, cooldownMs: 220, heat: 10 },
-    scatter: { damage: 32, cooldownMs: 520, heat: 22 },
-    rail: { damage: 55, cooldownMs: 850, heat: 35 }
+    pulse:   { damage: 22, cooldownMs: 220, heat: 10 },
+    scatter: { damage: 35, cooldownMs: 500, heat: 22 },
+    rail:    { damage: 60, cooldownMs: 850, heat: 35 },
+    plasma:  { damage: 14, cooldownMs: 110, heat: 7 }
   };
 
   let hp = 100;
@@ -85,7 +94,9 @@
   let score = 0;
   let wave = 1;
 
-  const lobbyScreen = document.getElementById('lobbyScreen');
+  const mainMenuScreen = document.getElementById('mainMenuScreen');
+  const soloSetupScreen = document.getElementById('soloSetupScreen');
+  const hotspotScreen = document.getElementById('hotspotScreen');
   const roomScreen = document.getElementById('roomScreen');
   const hud = document.getElementById('hud');
   const cameraFeed = document.getElementById('cameraFeed');
@@ -100,47 +111,99 @@
   const flashOverlay = document.getElementById('flashOverlay');
   const radarCanvas = document.getElementById('radar');
   const radarCtx = radarCanvas.getContext('2d');
-  const serverUrlInput = document.getElementById('serverUrlInput');
+  const manualUrlInput = document.getElementById('manualUrlInput');
+  const lanRoomsList = document.getElementById('lanRoomsList');
 
   if (location.protocol.startsWith('http')) {
-    serverUrlInput.value = location.origin;
+    manualUrlInput.value = location.origin;
   }
 
-  // Pickers
-  document.querySelectorAll('#weaponPicker .chip').forEach((el) => {
+  function showScreen(el) {
+    [mainMenuScreen, soloSetupScreen, hotspotScreen, roomScreen].forEach((s) => s.classList.remove('active'));
+    if (el) el.classList.add('active');
+  }
+
+  // Two-box navigation
+  document.getElementById('boxSolo').addEventListener('click', () => showScreen(soloSetupScreen));
+  document.getElementById('boxHotspot').addEventListener('click', () => {
+    showScreen(hotspotScreen);
+    startLanScanner();
+  });
+  document.getElementById('btnBackFromSolo').addEventListener('click', () => showScreen(mainMenuScreen));
+  document.getElementById('btnBackFromHotspot').addEventListener('click', () => {
+    stopLanScanner();
+    showScreen(mainMenuScreen);
+  });
+
+  // Sync 4 weapon pickers across Solo & Hotspot screens
+  document.querySelectorAll('.weaponPicker .chip').forEach((el) => {
     el.addEventListener('click', () => {
-      document.querySelectorAll('#weaponPicker .chip').forEach((c) => c.classList.remove('selected'));
-      el.classList.add('selected');
       selectedWeapon = el.dataset.weapon;
+      document.querySelectorAll('.weaponPicker .chip').forEach((c) => {
+        c.classList.toggle('selected', c.dataset.weapon === selectedWeapon);
+      });
     });
   });
 
-  document.querySelectorAll('#colorPicker .chip').forEach((el) => {
+  document.querySelectorAll('.colorPicker .chip').forEach((el) => {
     el.addEventListener('click', () => {
-      document.querySelectorAll('#colorPicker .chip').forEach((c) => c.classList.remove('selected'));
+      document.querySelectorAll('.colorPicker .chip').forEach((c) => c.classList.remove('selected'));
       el.classList.add('selected');
       selectedColor = parseInt(el.dataset.color, 16);
     });
   });
 
-  const btnStartSolo = document.getElementById('btnStartSolo');
-  const multiplayerControls = document.getElementById('multiplayerControls');
-  document.querySelectorAll('#modePicker .chip').forEach((el) => {
+  document.querySelectorAll('#lanModePicker .chip').forEach((el) => {
     el.addEventListener('click', () => {
-      document.querySelectorAll('#modePicker .chip').forEach((c) => c.classList.remove('selected'));
+      document.querySelectorAll('#lanModePicker .chip').forEach((c) => c.classList.remove('selected'));
       el.classList.add('selected');
-      selectedMode = el.dataset.mode;
-      if (selectedMode === 'solo') {
-        btnStartSolo.style.display = 'block';
-        multiplayerControls.style.display = 'none';
-      } else {
-        btnStartSolo.style.display = 'none';
-        multiplayerControls.style.display = 'block';
-      }
+      selectedLanMode = el.dataset.mode;
     });
   });
 
-  // WebSocket Connection Helper (Works with Hotspot APK server & Node.js server)
+  // Mini Militia style LAN Room Scanner
+  function startLanScanner() {
+    stopLanScanner();
+    const scan = () => {
+      if (!window.AndroidBridge || !window.AndroidBridge.getDiscoveredRooms) return;
+      try {
+        const rooms = JSON.parse(window.AndroidBridge.getDiscoveredRooms() || '[]');
+        if (rooms.length === 0) {
+          lanRoomsList.innerHTML = '<li class="lan-empty">جاري البحث عن غرف أصدقائك على نقطة الاتصال...</li>';
+          return;
+        }
+        lanRoomsList.innerHTML = '';
+        rooms.forEach((r) => {
+          const li = document.createElement('li');
+          li.className = 'lan-item';
+          const modeTxt = r.mode === 'teams' ? 'فرق' : 'فردي/كل';
+          li.innerHTML = `<span><b>${r.hostName}</b> (${modeTxt} ${r.players}/${r.max})</span>`;
+          const btn = document.createElement('button');
+          btn.textContent = 'انضمام';
+          btn.addEventListener('click', () => {
+            const name = document.getElementById('playerName').value;
+            hostedUrl = null;
+            stopLanScanner();
+            connectWs(`http://${r.ip}:${r.port}`, () => {
+              sendWs({ ev: 'room:join', code: r.code, name, weapon: selectedWeapon });
+            });
+          });
+          li.appendChild(btn);
+          lanRoomsList.appendChild(li);
+        });
+      } catch {}
+    };
+    scan();
+    lanScanTimer = setInterval(scan, 1000);
+  }
+
+  function stopLanScanner() {
+    if (lanScanTimer) {
+      clearInterval(lanScanTimer);
+      lanScanTimer = null;
+    }
+  }
+
   function connectWs(baseUrl, onOpenAction) {
     let wsUrl = '';
     if (baseUrl) {
@@ -148,19 +211,14 @@
     } else if (location.protocol.startsWith('http')) {
       wsUrl = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
     } else {
-      alert('اكتب رابط المضيف أو اضغط إنشاء غرفة بنقطة الاتصال');
+      alert('تأكد من الاتصال بنقطة اتصال صديقك أو اكتب الرابط');
       return;
     }
 
     if (ws) try { ws.close(); } catch {}
     ws = new WebSocket(wsUrl);
-
-    ws.onopen = () => {
-      if (onOpenAction) onOpenAction();
-    };
-    ws.onerror = () => {
-      alert('تعذر الاتصال بالمضيف! تأكد أنكم على نفس نقطة الاتصال والرابط صحيح.');
-    };
+    ws.onopen = () => { if (onOpenAction) onOpenAction(); };
+    ws.onerror = () => { alert('تعذر الاتصال بالمضيف! تأكد أنكم على نفس نقطة الاتصال.'); };
     ws.onmessage = (event) => {
       let msg;
       try { msg = JSON.parse(event.data); } catch { return; }
@@ -172,8 +230,8 @@
           alert(msg.error || 'تعذر الدخول للغرفة');
           return;
         }
-        lobbyScreen.classList.remove('active');
-        roomScreen.classList.add('active');
+        stopLanScanner();
+        showScreen(roomScreen);
         renderRoom(msg.room);
       } else if (msg.ev === 'room:update') {
         currentRoom = msg.room;
@@ -242,25 +300,23 @@
     const name = document.getElementById('playerName').value;
     if (window.AndroidBridge) {
       hostedUrl = window.AndroidBridge.startHotspotServer();
-      serverUrlInput.value = hostedUrl;
       connectWs('http://127.0.0.1:8080', () => {
-        sendWs({ ev: 'room:create', name, mode: selectedMode, weapon: selectedWeapon });
+        sendWs({ ev: 'room:create', name, mode: selectedLanMode, weapon: selectedWeapon });
       });
     } else {
       hostedUrl = location.origin;
       connectWs(location.origin, () => {
-        sendWs({ ev: 'room:create', name, mode: selectedMode, weapon: selectedWeapon });
+        sendWs({ ev: 'room:create', name, mode: selectedLanMode, weapon: selectedWeapon });
       });
     }
   });
 
-  document.getElementById('btnJoinRoom').addEventListener('click', () => {
-    const code = document.getElementById('roomCodeInput').value;
+  document.getElementById('btnManualJoin').addEventListener('click', () => {
     const name = document.getElementById('playerName').value;
-    const targetUrl = serverUrlInput.value.trim() || (location.protocol.startsWith('http') ? location.origin : '');
+    const url = manualUrlInput.value.trim() || (location.protocol.startsWith('http') ? location.origin : '');
     hostedUrl = null;
-    connectWs(targetUrl, () => {
-      sendWs({ ev: 'room:join', code, name, weapon: selectedWeapon });
+    connectWs(url, () => {
+      sendWs({ ev: 'room:join', code: '', name, weapon: selectedWeapon });
     });
   });
 
@@ -282,7 +338,7 @@
   renderer.setSize(window.innerWidth, window.innerHeight);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 150);
+  const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 150);
   scene.add(new THREE.AmbientLight(0xffffff, 0.95));
   const dirLight = new THREE.DirectionalLight(0x00f0ff, 1.4);
   dirLight.position.set(5, 10, 7);
@@ -301,7 +357,7 @@
   const blasterCore = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.62), coreMat);
   blasterCore.position.y = 0.1;
   blasterGroup.add(blasterBody, blasterCore);
-  blasterGroup.position.set(0.24, -0.34, -0.62);
+  blasterGroup.position.set(0.32, -0.32, -0.62);
   camera.add(blasterGroup);
   scene.add(camera);
 
@@ -509,8 +565,7 @@
 
   async function startArena() {
     await enableCameraAndSensors();
-    lobbyScreen.classList.remove('active');
-    roomScreen.classList.remove('active');
+    showScreen(null);
     hud.classList.add('active');
     coreMat.color.setHex(selectedColor);
 
@@ -527,25 +582,25 @@
     updateStats();
   }
 
-  btnStartSolo.addEventListener('click', () => { isMultiplayer = false; startArena(); });
+  document.getElementById('btnStartSolo').addEventListener('click', () => { isMultiplayer = false; startArena(); });
   document.getElementById('btnExitGame').addEventListener('click', () => location.reload());
 
   function drawRadar() {
-    radarCtx.clearRect(0, 0, 92, 92);
+    radarCtx.clearRect(0, 0, 90, 90);
     radarCtx.strokeStyle = 'rgba(0, 240, 255, 0.3)';
     radarCtx.beginPath();
-    radarCtx.arc(46, 46, 22, 0, Math.PI * 2);
+    radarCtx.arc(45, 45, 22, 0, Math.PI * 2);
     radarCtx.stroke();
     radarCtx.fillStyle = '#00ff88';
     radarCtx.beginPath();
-    radarCtx.arc(46, 46, 3.5, 0, Math.PI * 2);
+    radarCtx.arc(45, 45, 3.5, 0, Math.PI * 2);
     radarCtx.fill();
 
     const list = isMultiplayer ? Array.from(remoteMeshes.values()).filter((m) => m.visible) : drones;
     radarCtx.fillStyle = '#ff0055';
     list.forEach((obj) => {
-      const rx = 46 + THREE.MathUtils.clamp((obj.position.x - camera.position.x) * 2.1, -38, 38);
-      const ry = 46 + THREE.MathUtils.clamp((obj.position.z - camera.position.z) * 2.1, -38, 38);
+      const rx = 45 + THREE.MathUtils.clamp((obj.position.x - camera.position.x) * 2.1, -37, 37);
+      const ry = 45 + THREE.MathUtils.clamp((obj.position.z - camera.position.z) * 2.1, -37, 37);
       radarCtx.beginPath();
       radarCtx.arc(rx, ry, 3, 0, Math.PI * 2);
       radarCtx.fill();

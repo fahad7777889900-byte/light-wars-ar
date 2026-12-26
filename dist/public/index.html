@@ -3,94 +3,148 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#00f0ff" />
+  <meta name="theme-color" content="#000000" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Light Wars AR - مطور فهد علاوي</title>
+  <title>Light Wars AR - المطور فهد علاوي</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/jpeg" href="icon.jpg" />
   <link rel="apple-touch-icon" href="icon.jpg" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- العلامة المتحركة المتوهجة أعلى يمين الشاشة -->
-  <div class="dev-watermark">مطور فهد علاوي</div>
+  <!-- شاشة البداية السوداء لمدة 5 ثواني -->
+  <div id="splashScreen">
+    <div class="splash-text">المطور فهد علاوي</div>
+  </div>
+
+  <!-- العلامة الدائمة أعلى يمين الشاشة -->
+  <div class="dev-watermark">المطور فهد علاوي</div>
 
   <video id="cameraFeed" autoplay playsinline muted></video>
   <canvas id="gameCanvas"></canvas>
   <div id="flashOverlay"></div>
 
-  <!-- الشاشة الرئيسية (اللوبي العمودي) -->
-  <section id="lobbyScreen" class="screen active">
-    <div class="card">
-      <div class="hero-header">
-        <img src="icon.jpg" alt="Light Wars AR" class="hero-img" />
-        <div class="hero-title">
-          <h1>LIGHT WARS AR</h1>
-          <p>نفس تصميم وخيارات حرب الليزر بالواقع المعزز</p>
+  <!-- القائمة الرئيسية: خيارين بس ومربعين -->
+  <section id="mainMenuScreen" class="screen active">
+    <div class="menu-wrap">
+      <div class="menu-brand">
+        <img src="icon.jpg" alt="Light Wars AR" />
+        <h1>LIGHT WARS AR</h1>
+      </div>
+
+      <div class="two-boxes">
+        <div id="boxSolo" class="mode-box">
+          <div class="icon">🤖🔫</div>
+          <h2>لعب فردي</h2>
+          <p>موجات درونات وزعماء (4 أسلحة)</p>
+        </div>
+        <div id="boxHotspot" class="mode-box hotspot">
+          <div class="icon">📡⚔️</div>
+          <h2>العب عبر نقطة الاتصال</h2>
+          <p>نظام مليشيات — استضافة وانضمام بدون نت</p>
         </div>
       </div>
 
-      <label for="playerName">اسم اللاعب</label>
-      <input id="playerName" type="text" placeholder="اكتب اسمك..." maxlength="18" value="فهد" />
+      <button id="btnInstallApp" class="btn btn-outline" style="max-width:300px;display:none;">📲 تثبيت اللعبة على جهازك</button>
+    </div>
+  </section>
 
-      <label>تخصيص السلاح (Emitter &amp; Optic)</label>
-      <div class="grid-3" id="weaponPicker">
+  <!-- شاشة إعداد اللعب الفردي (4 أسلحة) -->
+  <section id="soloSetupScreen" class="screen">
+    <div class="panel-wide" style="max-width:560px;">
+      <div class="panel-header">
+        <h2>إعداد اللعب الفردي (AR)</h2>
+        <button id="btnBackFromSolo" class="btn-back">رجوع</button>
+      </div>
+
+      <label>اختر السلاح (4 أسلحة)</label>
+      <div class="grid-4 weaponPicker">
         <div class="chip selected" data-weapon="pulse">⚡ نبض سريع</div>
         <div class="chip" data-weapon="scatter">💥 متشعب</div>
         <div class="chip" data-weapon="rail">🔥 مدفع شعاع</div>
+        <div class="chip" data-weapon="plasma">🌀 بلازما</div>
       </div>
 
-      <label>لون الليزر (Beam Color)</label>
-      <div class="grid-3" id="colorPicker">
+      <label>لون الليزر</label>
+      <div class="grid-3 colorPicker">
         <div class="chip selected" data-color="0x00f0ff">🔵 أزرق</div>
         <div class="chip" data-color="0xff0055">🔴 أحمر</div>
         <div class="chip" data-color="0xffd000">🟡 ذهبي</div>
       </div>
 
-      <label>طور اللعب (Game Mode)</label>
-      <div class="grid-3" id="modePicker">
-        <div class="chip selected" data-mode="solo">🤖 فردي</div>
-        <div class="chip" data-mode="ffa">⚔️ الكل ضد الكل</div>
-        <div class="chip" data-mode="teams">🛡️ فرق 3×3</div>
-      </div>
-
-      <button id="btnStartSolo" class="btn btn-primary">ابدأ اللعب الفردي (AR)</button>
-
-      <!-- اللعب مع الأصدقاء بنقطة الاتصال بدون إنترنت -->
-      <div id="multiplayerControls" style="display:none;">
-        <button id="btnHostHotspot" class="btn btn-gold">📡 إنشاء غرفة بنقطة الاتصال (بدون نت)</button>
-        <div class="join-row">
-          <input id="roomCodeInput" type="text" placeholder="الكود" maxlength="4" />
-          <button id="btnJoinRoom" class="btn btn-pink">دخول غرفة</button>
-        </div>
-        <label for="serverUrlInput">رابط المضيف (إذا كنت متصل بنقطة اتصال صديقك):</label>
-        <input id="serverUrlInput" type="text" placeholder="مثال: http://192.168.43.1:8080" style="direction:ltr;font-size:0.82rem;" />
-      </div>
-
-      <button id="btnInstallApp" class="btn btn-outline" style="display:none;">📲 تثبيت اللعبة على جهازك</button>
+      <button id="btnStartSolo" class="btn btn-primary" style="margin-top:14px;">ابدأ المعركة الآن</button>
     </div>
   </section>
 
-  <!-- شاشة انتظار الغرفة الجماعية -->
+  <!-- شاشة نقطة الاتصال (نفس نظام مليشيات) -->
+  <section id="hotspotScreen" class="screen">
+    <div class="panel-wide">
+      <div class="panel-header">
+        <h2>📡 اللعب عبر نقطة الاتصال (نظام مليشيات)</h2>
+        <button id="btnBackFromHotspot" class="btn-back">رجوع</button>
+      </div>
+
+      <div class="panel-grid">
+        <!-- اليمين: استضافة غرفة -->
+        <div>
+          <label for="playerName">اسمك باللعبة</label>
+          <input id="playerName" type="text" placeholder="اكتب اسمك..." maxlength="18" value="فهد" />
+
+          <label>اختر السلاح (4 أسلحة)</label>
+          <div class="grid-4 weaponPicker">
+            <div class="chip selected" data-weapon="pulse">⚡ نبض</div>
+            <div class="chip" data-weapon="scatter">💥 متشعب</div>
+            <div class="chip" data-weapon="rail">🔥 شعاع</div>
+            <div class="chip" data-weapon="plasma">🌀 بلازما</div>
+          </div>
+
+          <label>نوع الغرفة</label>
+          <div class="grid-2" id="lanModePicker">
+            <div class="chip selected" data-mode="ffa">⚔️ الكل ضد الكل</div>
+            <div class="chip" data-mode="teams">🛡️ فرق 3×3</div>
+          </div>
+
+          <button id="btnHostHotspot" class="btn btn-gold">📡 استضافة غرفة (Host)</button>
+        </div>
+
+        <!-- اليسار: الغرف المكتشفة تلقائياً مثل مليشيات -->
+        <div>
+          <label>الغرف القريبة على نقطة الاتصال (تظهر تلقائياً):</label>
+          <ul id="lanRoomsList" class="lan-list">
+            <li class="lan-empty">جاري البحث عن غرف أصدقائك على نقطة الاتصال...</li>
+          </ul>
+
+          <label for="manualUrlInput">أو اكتب رابط المضيف (للآيفون/المتصفح):</label>
+          <div style="display:flex;gap:6px;">
+            <input id="manualUrlInput" type="text" placeholder="http://192.168.43.1:8080" style="direction:ltr;font-size:0.8rem;" />
+            <button id="btnManualJoin" class="btn btn-pink" style="margin-top:0;width:auto;min-width:85px;">دخول</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- شاشة انتظار الغرفة -->
   <section id="roomScreen" class="screen">
-    <div class="card">
-      <div class="room-code-box">
-        كود الغرفة (شاركه ويا أصدقائك)
-        <span id="displayRoomCode">----</span>
+    <div class="panel-wide" style="max-width:560px;">
+      <div class="panel-header">
+        <h2>غرفة اللعب — كود: <span id="displayRoomCode" style="color:var(--gold);">----</span></h2>
+        <button id="btnLeaveRoom" class="btn-back" style="border-color:var(--pink);color:#ff88aa;">خروج</button>
       </div>
       <div id="hotspotShareBox" class="hotspot-box" style="display:none;">
-        خلّي أصدقائك يتصلون بنقطة اتصالك ويفتحون هذا الرابط بأي جهاز:
+        صديقك بالـ APK يضغط انضمام مباشرة، أو بالآيفون/الكمبيوتر يفتح:
         <span id="hotspotShareUrl" class="hotspot-url">http://192.168.43.1:8080</span>
       </div>
       <ul id="playerList" class="player-list"></ul>
-      <button id="btnSwitchTeam" class="btn btn-outline" style="display:none;">تبديل الفريق (ألفا / برافو)</button>
-      <button id="btnStartMatch" class="btn btn-primary" style="display:none;">بدء المعركة الآن</button>
-      <button id="btnLeaveRoom" class="btn btn-pink">خروج من الغرفة</button>
+      <div style="display:flex;gap:8px;">
+        <button id="btnSwitchTeam" class="btn btn-outline" style="display:none;">تبديل الفريق</button>
+        <button id="btnStartMatch" class="btn btn-primary" style="display:none;">بدء المعركة الآن</button>
+      </div>
     </div>
   </section>
 
-  <!-- واجهة القتال العمودية (HUD) -->
+  <!-- واجهة القتال الأفقية (HUD) -->
   <div id="hud">
     <div class="hud-top-left">
       <div class="bar-wrap">
@@ -110,7 +164,7 @@
     <button id="btnExitGame" class="btn-exit">إنهاء</button>
     <div id="killFeed"></div>
     <div class="crosshair" id="crosshair"></div>
-    <canvas id="radar" width="92" height="92"></canvas>
+    <canvas id="radar" width="90" height="90"></canvas>
 
     <div class="hud-controls">
       <div class="powerups-row">
