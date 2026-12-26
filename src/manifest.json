@@ -1,0 +1,18 @@
+{
+  "name": "Light Wars AR - فهد علاوي",
+  "short_name": "Light Wars AR",
+  "description": "لعبة قتال ليزر بالواقع المعزز متعددة اللاعبين على جميع الأجهزة",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#040714",
+  "theme_color": "#00f0ff",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#00f0ff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Light Wars AR - مبرمج فهد علاوي</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- العلامة الدائمة أعلى يمين الشاشة -->
+  <div class="dev-watermark">مبرمج فهد علاوي</div>
+
+  <!-- كاميرا الواقع المعزز + ساحة 3D -->
+  <video id="cameraFeed" autoplay playsinline muted></video>
+  <canvas id="gameCanvas"></canvas>
+  <div id="flashOverlay"></div>
+
+  <!-- الشاشة الرئيسية (اللوبي) -->
+  <section id="lobbyScreen" class="screen active">
+    <div class="card">
+      <div class="logo">
+        <h1>LIGHT WARS AR</h1>
+        <p>حرب الليزر بالواقع المعزز — أونلاين مع الأصدقاء</p>
+      </div>
+
+      <label for="playerName">اسم اللاعب</label>
+      <input id="playerName" type="text" placeholder="اكتب اسمك..." maxlength="18" value="فهد" />
+
+      <label>اختر السلاح</label>
+      <div class="grid-3" id="weaponPicker">
+        <div class="chip selected" data-weapon="pulse">⚡ نبض سريع</div>
+        <div class="chip" data-weapon="scatter">💥 ليزر متشعب</div>
+        <div class="chip" data-weapon="rail">🔥 مدفع شعاع</div>
+      </div>
+
+      <label>اختر طور اللعب</label>
+      <div class="grid-3" id="modePicker">
+        <div class="chip selected" data-mode="solo">🤖 فردي (درونات)</div>
+        <div class="chip" data-mode="ffa">⚔️ الكل ضد الكل</div>
+        <div class="chip" data-mode="teams">🛡️ فرق (3 ضد 3)</div>
+      </div>
+
+      <button id="btnStartSolo" class="btn btn-primary">ابدأ اللعب الفردي (AR)</button>
+      <button id="btnCreateRoom" class="btn btn-pink" style="display:none;">إنشاء غرفة أصدقاء</button>
+
+      <div class="join-row">
+        <input id="roomCodeInput" type="text" placeholder="كود الغرفة" maxlength="4" />
+        <button id="btnJoinRoom" class="btn btn-outline">دخول غرفة</button>
+      </div>
+
+      <button id="btnInstallApp" class="btn btn-outline" style="display:none;">📲 تثبيت اللعبة على جهازك</button>
+      <p class="install-hint" id="installHint">تعمل على أندرويد، آيفون، وكمبيوتر — اسحب أو حرّك جهازك للتصويب</p>
+    </div>
+  </section>
+
+  <!-- شاشة انتظار الغرفة الجماعية -->
+  <section id="roomScreen" class="screen">
+    <div class="card">
+      <div class="room-code-box">
+        شارك هذا الكود مع أصدقائك
+        <span id="displayRoomCode">----</span>
+      </div>
+      <ul id="playerList" class="player-list"></ul>
+      <button id="btnSwitchTeam" class="btn btn-outline" style="display:none;">تبديل الفريق</button>
+      <button id="btnStartMatch" class="btn btn-primary" style="display:none;">بدء المعركة الآن</button>
+      <button id="btnLeaveRoom" class="btn btn-pink">خروج من الغرفة</button>
+    </div>
+  </section>
+
+  <!-- واجهة القتال (HUD) -->
+  <div id="hud">
+    <div class="hud-top-left">
+      <div class="bar-wrap">
+        <div class="bar-label"><span>الصحة (HP)</span><span id="hpText">100</span></div>
+        <div class="bar-track"><div id="hpFill" class="bar-fill"></div></div>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar-label"><span>حرارة السلاح</span><span id="heatText">0%</span></div>
+        <div class="bar-track"><div id="heatFill" class="bar-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="hud-stats" id="hudStats">
+      الموجة: <b id="waveNum">1</b> | النقاط: <b id="scoreNum">0</b>
+    </div>
+
+    <button id="btnExitGame" class="btn-exit">إنهاء اللعب</button>
+    <div id="killFeed"></div>
+    <div class="crosshair" id="crosshair"></div>
+    <canvas id="radar" width="104" height="104"></canvas>
+
+    <div class="hud-controls">
+      <div class="powerups-row">
+        <button id="btnCool" class="btn-pwr">❄️ تبريد</button>
+        <button id="btnShield" class="btn-pwr">🛡️ درع</button>
+        <button id="btnFlash" class="btn-pwr">⚡ فلاش</button>
+      </div>
+      <button id="btnFire" class="btn-fire">إطلاق</button>
+    </div>
+  </div>
+
+  <script src="three.min.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
