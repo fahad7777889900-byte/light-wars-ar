@@ -126,7 +126,7 @@
     if (dmgTimer) clearTimeout(dmgTimer);
     dmgTimer = setTimeout(() => {
       damageVignette.classList.remove('active');
-    }, 380);
+    }, 650);
   }
 
   btnRespawn.addEventListener('click', () => {
@@ -512,11 +512,11 @@
       if (!remoteMeshes.has(p.id)) {
         const color = p.team === 'bravo' ? 0xff0055 : 0x00f0ff;
         const mesh = new THREE.Mesh(
-          new THREE.CapsuleGeometry(0.45, 1.0, 4, 8),
-          new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.45 })
+          new THREE.CapsuleGeometry(0.85, 1.6, 6, 10),
+          new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.55 })
         );
         const angle = (idx * Math.PI * 2) / Math.max(2, currentRoom.players.length);
-        mesh.position.set(Math.cos(angle) * 9, 0, Math.sin(angle) * 9);
+        mesh.position.set(Math.cos(angle) * 8, 0, Math.sin(angle) * 8);
         mesh.userData = { playerId: p.id };
         scene.add(mesh);
         remoteMeshes.set(p.id, mesh);
@@ -565,11 +565,27 @@
     if (isMultiplayer) {
       const targets = Array.from(remoteMeshes.values()).filter((m) => m.visible);
       const hits = raycaster.intersectObjects(targets, false);
-      const targetId = hits.length > 0 ? hits[0].object.userData.playerId : '';
+      let targetId = hits.length > 0 ? hits[0].object.userData.playerId : '';
+      if (!targetId) {
+        // Generous crosshair cone check so aiming at a friend reliably registers hits
+        let bestDist = 0.22;
+        const proj = new THREE.Vector3();
+        targets.forEach((m) => {
+          proj.copy(m.position).project(camera);
+          if (proj.z < 1) {
+            const d = Math.hypot(proj.x, proj.y);
+            if (d < bestDist) {
+              bestDist = d;
+              targetId = m.userData.playerId;
+            }
+          }
+        });
+      }
       if (targetId) {
         crosshair.classList.add('hit');
-        setTimeout(() => crosshair.classList.remove('hit'), 120);
+        setTimeout(() => crosshair.classList.remove('hit'), 140);
         playSound('hit');
+        addFeed('🎯 إصابة -18 HP');
       }
       sendWs({ ev: 'player:fire', targetId });
     } else {
